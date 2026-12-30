@@ -1,0 +1,1106 @@
+{
+  "id": "AntiGravityYTAuto",
+  "name": "AntiGravity YouTube Automation",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ag-manual-1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "antigravity-youtube-automation",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "ag-webhook-1",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1600,
+        64
+      ],
+      "webhookId": "antigravity-youtube-automation",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iTZxVZn7NCYfeS8x",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT e.id, e.campaign_id, e.episode_number, e.topic, e.title, e.publish_at, e.viewer_question, e.content_pillar, e.target_audience, e.audience_value, e.video_format, e.production_direction, e.status, cp.name AS channel_name, cp.niche, cp.language FROM public.episodes e LEFT JOIN public.content_plans cp ON cp.id = e.campaign_id WHERE e.id = COALESCE(NULLIF({{ Number($json.body?.episode_id || $json.episode_id || 0) }}, 0), e.id) AND e.status IN ('pending', '\tscript_ready', 'script_ready', 'short_plan_ready') ORDER BY CASE WHEN e.status = 'pending' THEN 0 ELSE 1 END, e.publish_at ASC, e.id ASC LIMIT 1;",
+        "options": {}
+      },
+      "id": "ag-fetch-ep-2",
+      "name": "Fetch Episode from Supabase",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        352,
+        256
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "HXf2keEGuYDQhm0F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3-flash-preview",
+          "mode": "list",
+          "cachedResultName": "Gemini 3 Flash Preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert YouTube Shorts scriptwriter and researcher.\nCreate a concise, high-retention, deeply valuable 22-27 second YouTube Short script (52-65 spoken words total) using the episode information below.\n\n**Episode Information:**\n- Channel: {{ $json.channel_name || \"Tech Channel\" }}\n- Niche: {{ $json.niche || \"Tech & Engineering\" }}\n- Language: {{ $json.language || \"English\" }}\n- Episode Number: {{ $json.episode_number }}\n- Topic: {{ $json.topic }}\n- Video Title: {{ $json.title }}\n- Viewer Question: {{ $json.viewer_question }}\n- Target Audience: {{ $json.target_audience }}\n- Audience Value: {{ $json.audience_value }}\n- Content Pillar: {{ $json.content_pillar }}\n- Video Format: {{ $json.video_format }}\n- Production Direction: {{ $json.production_direction }}\n\n**Your tasks:**\n1. Write a punchy opening hook (first 3 seconds, 6-10 words).\n2. Deliver concrete, specific insights with real hardware/software/feature names, numbers, or practical steps (strictly 52-65 spoken words total so it paces naturally in 22-27s).\n3. Avoid generic filler (\"let's find out\", \"optimized approach\") and never invent unverified statistics.\n4. End with a crisp 1-sentence CTA.\n\n**Output requirements:**\nReturn valid JSON only (no Markdown fences):\n{\n  \"description\": \"SEO-friendly YouTube Shorts description with hashtags\",\n  \"script\": \"Complete 22-27s spoken narration with clear section breaks\",\n  \"sources\": []\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "ag-script-3",
+      "name": "Generate YouTube Script",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -1616,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YIOCrZAKcO7aY92h",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nfunction extractGeminiJson(raw) {\n  let text = raw.text || raw.output ||\n    (raw.content && Array.isArray(raw.content.parts) ? raw.content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n    (raw.candidates && raw.candidates[0]?.content?.parts ? raw.candidates[0].content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n    JSON.stringify(raw);\n  text = String(text).replace(/^```json\\s*/i, \"\").replace(/^```\\s*/i, \"\").replace(/```\\s*$/i, \"\").trim();\n  try { return JSON.parse(text); } catch {\n    const m = text.match(/\\{[\\s\\S]*\\}/);\n    if (!m) throw new Error(\"Failed to parse Gemini JSON: \" + text.slice(0, 300));\n    return JSON.parse(m[0]);\n  }\n}\n\nconst data = extractGeminiJson($input.first().json);\nreturn [{ json: {\n  description: String(data.description || \"\").trim(),\n  script: String(data.script || \"\").trim(),\n  sources: Array.isArray(data.sources) ? data.sources : []\n} }];\n"
+      },
+      "id": "ag-parse-script-4",
+      "name": "Parse Script JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1232,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3-flash-preview",
+          "mode": "list",
+          "cachedResultName": "Gemini 3 Flash Preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=CRITICAL FACT-CHECKING RULES:\n1. Only analyze claims that actually appear in the supplied script.\n2. Never invent, assume, or reconstruct missing script content.\n3. Quote each claim accurately from the supplied script.\n4. If the script is empty, return overall_status = \"insufficient_evidence\".\n5. Do not mark as verified if any material claim is inaccurate, misleading, outdated, or unsupported.\n6. Never claim a source was checked unless you actually know it is official documentation.\n7. Return strictly valid JSON. No Markdown fences, comments, or trailing commas.\n\nYou are a technical research assistant responsible for fact-checking YouTube Shorts scripts.\n\nEPISODE INFORMATION:\nTopic: {{ $(\"Fetch Episode from Supabase\").first().json.topic }}\nTitle: {{ $(\"Fetch Episode from Supabase\").first().json.title }}\nViewer question: {{ $(\"Fetch Episode from Supabase\").first().json.viewer_question }}\nTarget audience: {{ $(\"Fetch Episode from Supabase\").first().json.target_audience }}\n\nEXISTING SOURCE REFERENCES:\n{{ JSON.stringify($json.sources || []) }}\n\nSCRIPT TO FACT-CHECK:\n{{ $json.script }}\n\nTASKS:\n1. Identify technical and factual claims in the script.\n2. Verify commands, package names, APIs, and recommendations against official docs.\n3. Do not invent URLs or technical details.\n4. Suggest replacement wording if anything is inaccurate.\n\nReturn valid JSON using exactly this structure:\n{\n  \"overall_status\": \"verified | needs_revision | insufficient_evidence\",\n  \"summary\": \"Brief summary of the fact-checking results\",\n  \"claims\": [\n    {\n      \"claim\": \"Claim from the script\",\n      \"status\": \"accurate | inaccurate | outdated | unsupported\",\n      \"evidence\": \"Explanation supported by research\",\n      \"correction\": \"Corrected wording or null\",\n      \"source_urls\": []\n    }\n  ],\n  \"missing_information\": [],\n  \"recommended_changes\": [],\n  \"verified_sources\": [\n    {\n      \"title\": \"Source title\",\n      \"url\": \"Verified source URL\",\n      \"relevance\": \"What this source verifies\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "ag-factcheck-5",
+      "name": "Fact-Check YouTube Script",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -976,
+        592
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YIOCrZAKcO7aY92h",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nfunction extractGeminiJson(raw) {\n  let text = raw.text || raw.output ||\n    (raw.content && Array.isArray(raw.content.parts) ? raw.content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n    (raw.candidates && raw.candidates[0]?.content?.parts ? raw.candidates[0].content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n    JSON.stringify(raw);\n  text = String(text).replace(/^```json\\s*/i, \"\").replace(/^```\\s*/i, \"\").replace(/```\\s*$/i, \"\").trim();\n  try { return JSON.parse(text); } catch {\n    const m = text.match(/\\{[\\s\\S]*\\}/);\n    if (!m) throw new Error(\"Failed to parse Gemini JSON: \" + text.slice(0, 300));\n    return JSON.parse(m[0]);\n  }\n}\n\nconst data = extractGeminiJson($input.first().json);\nreturn [{ json: {\n  overall_status: data.overall_status || \"verified\",\n  summary: String(data.summary || \"\"),\n  claims: Array.isArray(data.claims) ? data.claims : [],\n  verified_sources: Array.isArray(data.verified_sources) ? data.verified_sources : []\n} }];\n"
+      },
+      "id": "ag-parse-fc-6",
+      "name": "Parse Fact-Check JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -688,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3-flash-preview",
+          "mode": "list",
+          "cachedResultName": "Gemini 3 Flash Preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an elite Motion Graphics Director, Art Director, and YouTube Shorts Video Editor.\nCreate a rich, frame-filling, visual-first production plan for a 26-second (strictly 22-28s) vertical 9:16 YouTube Short using the approved script below.\n\nEPISODE INFORMATION:\n- Episode Number: {{ $(\"Fetch Episode from Supabase\").first().json.episode_number }}\n- Topic: {{ $(\"Fetch Episode from Supabase\").first().json.topic }}\n- Video Title: {{ $(\"Fetch Episode from Supabase\").first().json.title }}\n- Target Audience: {{ $(\"Fetch Episode from Supabase\").first().json.target_audience }}\n- Video Format: {{ $(\"Fetch Episode from Supabase\").first().json.video_format }}\n- Production Direction: {{ $(\"Fetch Episode from Supabase\").first().json.production_direction }}\n\nAPPROVED SCRIPT:\n{{ $(\"Parse Script JSON\").first().json.script }}\n\nFACT-CHECK SUMMARY:\n{{ $json.summary }}\n\nDESIGN & MOTION RULES (CRITICAL):\n1. Break the complete narration cleanly into 6 fast-paced scenes totaling 25-27 seconds.\n2. NEVER use vague placeholder text like \"Hook Cont.\", \"Let's Find Out\", \"Legacy approach\", or \"Optimized approach\". Every heading, card, comparison bullet, and stat MUST contain concrete, topic-specific facts.\n3. Provide photorealistic image prompts for the real physical objects/devices/environments of THIS topic:\n   - \"hero_image_prompt\": Studio dark-mode 9:16 product photograph of the main subject/objects of this episode, obsidian dark background (#05070e), subtle cyan & gold rim light, zero text, zero logos.\n   - \"detail_image_prompt\": Photorealistic macro or real-world action shot illustrating the main proof/comparison point of this episode, dramatic lighting, zero text, zero logos.\n4. Choose \"accent_color\" hex tailored to the topic (\"#00D4FF\" for Samsung/devices/tech, \"#34D399\" for speed/databases/performance, \"#FFD166\" for photography/tips, \"#A78BFA\" for AI/LLMs).\n5. Every scene MUST include:\n   - \"visual_type\": one of \"title_hook\", \"concept_cards\", \"comparison\", \"stat_callout\", \"code_highlight\", \"cta_outro\"\n   - \"badge\": crisp 2-word uppercase pill (e.g. \"5-YEAR TEST\", \"APP LAUNCH\", \"100X OPTICS\", \"SAVE TIP\")\n   - \"icon\": one of \"phone\", \"camera\", \"zoom\", \"cpu\", \"zap\", \"gauge\", \"battery\", \"code\", \"layers\", \"database\", \"shield\", \"rocket\", \"sparkles\"\n   - \"heading\": 2-5 punchy display words\n   - \"subheading\": 3-7 crisp words\n   - Type-specific fields:\n     * For \"concept_cards\": \"items\": [{\"title\":\"...\",\"subtitle\":\"...\",\"icon\":\"...\"}] (2-3 concrete items)\n     * For \"comparison\": \"left\": {\"label\":\"...\",\"points\":[\"...\",\"...\"]}, \"right\": {\"label\":\"...\",\"points\":[\"...\",\"...\"]}, \"verdict\": \"5-8 word winning takeaway\"\n     * For \"stat_callout\": \"stat\": \"5x\", \"stat_label\": \"Faster App Launch\", \"stat_sublabel\": \"Next-Gen Silicon vs SD 888\"\n     * For \"code_highlight\": \"code\": \"concrete code/CLI or crisp focal action\", \"caption\": \"clear takeaway\"\n     * For \"cta_outro\": \"heading\": \"3-4 word headline\", \"subheading\": \"Follow for More Tips\"\n\nReturn valid JSON only (no Markdown fences):\n{\n  \"scene_plan\": {\n    \"total_scenes\": 6,\n    \"estimated_duration_seconds\": 26,\n    \"accent_color\": \"#00D4FF\",\n    \"hero_image_prompt\": \"Photorealistic studio shot...\",\n    \"detail_image_prompt\": \"Photorealistic macro action shot...\",\n    \"visual_style\": \"Full-bleed 9:16 dark studio glassmorphism, object photography, vector icons, kinetic motion\",\n    \"scenes\": [\n      {\n        \"scene_number\": 1,\n        \"section\": \"Opening Hook\",\n        \"narration\": \"Exact spoken sentence for this scene\",\n        \"visual_type\": \"title_hook\",\n        \"badge\": \"TOPIC BRIEF\",\n        \"icon\": \"phone\",\n        \"heading\": \"5 Years Later\",\n        \"subheading\": \"S21 Ultra vs S26 Ultra\",\n        \"visual_description\": \"Detailed visual layout and motion description\",\n        \"animation_direction\": \"Split reveal + spring pop\",\n        \"transition\": \"fade\",\n        \"estimated_duration_seconds\": 4\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "ag-sceneplan-7",
+      "name": "Generate Scene-by-Scene Plan",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -496,
+        592
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YIOCrZAKcO7aY92h",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nfunction extractGeminiJson(raw) {\n  let text = raw.text || raw.output ||\n    (raw.content && Array.isArray(raw.content.parts) ? raw.content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n    (raw.candidates && raw.candidates[0]?.content?.parts ? raw.candidates[0].content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n    JSON.stringify(raw);\n  text = String(text).replace(/^```json\\s*/i, \"\").replace(/^```\\s*/i, \"\").replace(/```\\s*$/i, \"\").trim();\n  try { return JSON.parse(text); } catch {\n    const m = text.match(/\\{[\\s\\S]*\\}/);\n    if (!m) throw new Error(\"Failed to parse Gemini JSON: \" + text.slice(0, 300));\n    return JSON.parse(m[0]);\n  }\n}\n\nconst ep = $(\"Fetch Episode from Supabase\").first().json;\nconst parsed = extractGeminiJson($input.first().json);\nconst plan = parsed.scene_plan || parsed;\nconst rawScenes = Array.isArray(plan.scenes) ? plan.scenes.slice(0, 8) : [];\nif (rawScenes.length < 4) throw new Error(\"Scene plan must have at least 4 scenes.\");\n\nlet totalMs = Math.round((Number(plan.estimated_duration_seconds) || 26) * 1000);\ntotalMs = Math.max(22000, Math.min(30000, Math.round(totalMs / 1000) * 1000));\n\nconst rawWeights = rawScenes.map(s => Math.max(2, Number(s.estimated_duration_seconds) || 4));\nconst weightSum = rawWeights.reduce((a, b) => a + b, 0);\n\nconst VALID_TYPES = new Set([\"title_hook\", \"concept_cards\", \"code_highlight\", \"comparison\", \"stat_callout\", \"cta_outro\"]);\nconst COLORS = [\"#00D4FF\", \"#A78BFA\", \"#34D399\", \"#FFD166\"];\nconst accentColor = /^#[0-9a-f]{6}$/i.test(String(plan.accent_color || \"\")) ? String(plan.accent_color) : \"#00D4FF\";\n\nlet cursor = 0;\nconst remotionScenes = [];\nconst captions = [];\n\nfor (let i = 0; i < rawScenes.length; i++) {\n  const s = rawScenes[i];\n  const isLast = i === rawScenes.length - 1;\n  const startMs = cursor;\n  const durMs = isLast ? (totalMs - cursor) : Math.max(2500, Math.round((rawWeights[i] / weightSum) * totalMs / 100) * 100);\n  const endMs = isLast ? totalMs : Math.min(totalMs - (rawScenes.length - 1 - i) * 2500, startMs + durMs);\n  cursor = endMs;\n\n  const vType = String(s.visual_type || \"\").toLowerCase();\n  const sceneType = VALID_TYPES.has(vType)\n    ? vType\n    : (i === 0 ? \"title_hook\" : isLast ? \"cta_outro\" : \"concept_cards\");\n\n  const texts = Array.isArray(s.on_screen_text) ? s.on_screen_text.map(String) : [];\n  const heading = String(s.heading || texts[0] || s.section || ep.title || (\"Step \" + (i + 1))).trim();\n  const subheading = String(s.subheading || texts[1] || \"\").trim();\n  const badge = String(s.badge || s.section || ep.content_pillar || (\"STEP 0\" + (i + 1))).toUpperCase().slice(0, 22);\n  const icon = String(s.icon || \"sparkles\").toLowerCase();\n\n  let props = { heading, subheading, badge, icon };\n\n  if (sceneType === \"title_hook\") {\n    props = {\n      heading,\n      subheading: subheading || String(ep.topic || \"\").slice(0, 48),\n      badge: badge || \"TECH BRIEF\",\n      icon\n    };\n  } else if (sceneType === \"concept_cards\") {\n    let items = Array.isArray(s.items) && s.items.length > 0\n      ? s.items.slice(0, 3).map((it, idx) => ({\n          title: String(it.title || it.heading || (\"Point \" + (idx + 1))).trim(),\n          subtitle: String(it.subtitle || it.description || \"\").trim(),\n          icon: String(it.icon || icon).toLowerCase(),\n          color: COLORS[idx % COLORS.length]\n        }))\n      : (texts.length > 1 ? texts.slice(1) : [subheading || s.visual_description || heading]).slice(0, 3).map((t, idx) => {\n          const parts = String(t).split(\":\");\n          return {\n            title: parts[0].trim(),\n            subtitle: (parts[1] || \"\").trim(),\n            icon,\n            color: COLORS[idx % COLORS.length]\n          };\n        });\n    props = { heading, badge, icon, items };\n  } else if (sceneType === \"code_highlight\") {\n    props = {\n      heading,\n      badge,\n      icon,\n      code: String(s.code || texts.slice(1).join(\"\\n\") || subheading || heading).trim(),\n      caption: String(s.caption || subheading || s.animation_direction || \"\").trim()\n    };\n  } else if (sceneType === \"comparison\") {\n    const leftObj = s.left && typeof s.left === \"object\"\n      ? {\n          label: String(s.left.label || \"Before\").trim(),\n          points: Array.isArray(s.left.points) && s.left.points.length > 0\n            ? s.left.points.map(String)\n            : [String(texts[1] || \"Older baseline\")]\n        }\n      : { label: \"Before\", points: [String(texts[1] || \"Older baseline\")] };\n    const rightObj = s.right && typeof s.right === \"object\"\n      ? {\n          label: String(s.right.label || \"Upgraded\").trim(),\n          points: Array.isArray(s.right.points) && s.right.points.length > 0\n            ? s.right.points.map(String)\n            : [String(texts[2] || subheading || \"Next-gen upgrade\")]\n        }\n      : { label: \"Upgraded\", points: [String(texts[2] || subheading || \"Next-gen upgrade\")] };\n    props = {\n      heading,\n      badge,\n      icon,\n      left: leftObj,\n      right: rightObj,\n      verdict: String(s.verdict || subheading || (rightObj.label + \" delivers cleaner speed & detail\")).trim()\n    };\n  } else if (sceneType === \"stat_callout\") {\n    props = {\n      heading,\n      badge,\n      icon,\n      stat: String(s.stat || s.stat_callout || texts[0] || \"5x\").trim(),\n      label: String(s.stat_label || heading || \"Key Metric\").trim(),\n      sublabel: String(s.stat_sublabel || subheading || \"\").trim()\n    };\n  } else if (sceneType === \"cta_outro\") {\n    props = {\n      heading: heading || \"Save & Follow\",\n      badge,\n      icon,\n      handle: String(s.subheading || texts[1] || \"Follow for Daily Tech Tips\").trim()\n    };\n  }\n\n  let transitionAfter;\n  if (!isLast) {\n    const trStr = String(s.transition || \"fade\").toLowerCase();\n    if (trStr.includes(\"slide\")) transitionAfter = { type: \"slide\", direction: i % 2 === 0 ? \"from-right\" : \"from-left\", duration_frames: 10 };\n    else if (trStr.includes(\"wipe\")) transitionAfter = { type: \"wipe\", direction: \"from-bottom\", duration_frames: 10 };\n    else if (trStr.includes(\"cut\") || trStr.includes(\"none\")) transitionAfter = { type: \"none\", duration_frames: 0 };\n    else transitionAfter = { type: \"fade\", duration_frames: 10 };\n  }\n\n  remotionScenes.push({\n    scene_number: i + 1,\n    scene_type: sceneType,\n    narration_segment: { start_ms: startMs, end_ms: endMs },\n    ...(transitionAfter ? { transition_after: transitionAfter } : {}),\n    props,\n    assets: []\n  });\n\n  const capText = String(s.narration || heading || \"\").trim();\n  captions.push({\n    text: capText,\n    start_ms: startMs,\n    end_ms: Math.max(startMs + 1500, endMs - 250)\n  });\n}\n\nconst jobId = \"ep-\" + ep.id + \"-short\";\nconst heroPrompt = String(\n  plan.hero_image_prompt ||\n  (\"Photorealistic studio product photograph for \" + (ep.title || ep.topic) + \" on a dark obsidian background (#05070e) with dramatic cyan and gold rim lighting, vertical 9:16 composition, zero text, zero watermarks\")\n).trim();\nconst detailPrompt = String(\n  plan.detail_image_prompt ||\n  (\"Photorealistic macro detail shot illustrating \" + (ep.topic || ep.title) + \" in dramatic studio lighting, sharp focus, dark backdrop, vertical 9:16, zero text, zero logos\")\n).trim();\n\nreturn [{\n  json: {\n    episode_id: Number(ep.id),\n    job_id: jobId,\n    title: String(ep.title || ep.topic || \"YouTube Short\").trim(),\n    description: $(\"Parse Script JSON\").first().json.description,\n    script: $(\"Parse Script JSON\").first().json.script,\n    sources: {\n      references: $(\"Parse Script JSON\").first().json.sources,\n      fact_check: $(\"Parse Fact-Check JSON\").first().json\n    },\n    hero_image_prompt: heroPrompt,\n    detail_image_prompt: detailPrompt,\n    scene_plan: { ...plan, estimated_duration_seconds: Math.round(totalMs / 1000), scenes: rawScenes },\n    duration_ms: totalMs,\n    theme: { background: \"#05070e\", accent: accentColor, text: \"#f8fafc\" },\n    scenes: remotionScenes,\n    captions: { granularity: \"phrase\", items: captions },\n    idempotency_key: \"ag-yt-full-\" + ep.id + \"-\" + totalMs + \"-v2\"\n  }\n}];\n"
+      },
+      "id": "ag-normalize-8",
+      "name": "Normalize Short Plan & Captions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "\nWITH upd AS (\n  UPDATE public.episodes\n  SET description = $1, script = $2, sources = $3::jsonb, scene_plan = $4::jsonb, status = 'short_plan_ready', updated_at = NOW()\n  WHERE id = $5\n  RETURNING id\n)\nINSERT INTO public.assets (episode_id, scene_number, asset_type, asset_reason, asset_description, production_status, updated_at)\nSELECT $5, (s->>'scene_number')::int, COALESCE(s->>'scene_type', 'motion_graphics'), COALESCE(s->'props'->>'heading', 'Short Scene'), COALESCE(s->'narration_segment'::text, '{}'), 'planned', NOW()\nFROM jsonb_array_elements($6::jsonb) AS s\nON CONFLICT (episode_id, scene_number) DO UPDATE SET\n  asset_type = EXCLUDED.asset_type,\n  asset_reason = EXCLUDED.asset_reason,\n  asset_description = EXCLUDED.asset_description,\n  production_status = EXCLUDED.production_status,\n  updated_at = NOW()\nRETURNING id, episode_id, scene_number, asset_type;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Normalize Short Plan & Captions').first().json.description, $('Normalize Short Plan & Captions').first().json.script, JSON.stringify($('Normalize Short Plan & Captions').first().json.sources), JSON.stringify($('Normalize Short Plan & Captions').first().json.scene_plan), $('Normalize Short Plan & Captions').first().json.episode_id, JSON.stringify($('Normalize Short Plan & Captions').first().json.scenes) ] }}"
+        }
+      },
+      "id": "ag-save-plan-9",
+      "name": "Save Short Plan & Assets to Supabase",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -16,
+        592
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "HXf2keEGuYDQhm0F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3011/api/episodes/prepare-audio",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ job_id: $('Normalize Short Plan & Captions').first().json.job_id, topic: $('Fetch Episode from Supabase').first().json.topic + ' ' + $('Fetch Episode from Supabase').first().json.title, duration_ms: $('Normalize Short Plan & Captions').first().json.duration_ms, captions: $('Normalize Short Plan & Captions').first().json.captions.items }) }}",
+        "options": {
+          "timeout": 240000
+        }
+      },
+      "id": "ag-prep-audio-10",
+      "name": "Prepare Staged Audio (TTS + BGM)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        592
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OakWHiV30EprOVrE",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst plan = $(\"Normalize Short Plan & Captions\").first().json;\nconst audio = $(\"Prepare Staged Audio (TTS + BGM)\").first().json;\nlet uploaded = {};\ntry {\n  uploaded = $(\"Upload Generated Topic Visuals\").first().json?.staged_visuals || {};\n} catch { uploaded = {}; }\nconst visuals = { ...(audio.staged_visuals || {}), ...uploaded };\n\nconst totalMs = audio.narration_duration_ms || plan.duration_ms;\nconst rawCaps = Array.isArray(audio.actual_captions) ? audio.actual_captions : plan.captions.items;\n\n// Sanitize captions strictly within [0, totalMs] and strictly non-overlapping\nlet prevEnd = 0;\nconst actualCaps = rawCaps.map((c, idx) => {\n  let start = Math.max(prevEnd, Math.round(Number(c.start_ms) || 0));\n  let end = Math.min(totalMs, Math.round(Number(c.end_ms) || (start + 500)));\n  if (end <= start) {\n    start = Math.max(prevEnd, Math.min(start, totalMs - (rawCaps.length - idx) * 250));\n    end = Math.min(totalMs, start + 250);\n  }\n  prevEnd = end;\n  return { ...c, start_ms: start, end_ms: end };\n});\n\nconst msToFrame = (ms) => Math.round((ms * 30) / 1000);\nconst heroImg = visuals.hero_object || visuals.visual_hero || visuals.visual_diagram || visuals.visual_detail || null;\nconst detailImg = visuals.detail_visual || visuals.visual_detail || visuals.visual_diagram || heroImg;\n\nconst alignedScenes = plan.scenes.map((s, idx) => {\n  const isFirst = idx === 0;\n  const isLast = idx === plan.scenes.length - 1;\n  const cap = actualCaps[idx];\n  const nextCap = actualCaps[idx + 1];\n  const startMs = isFirst ? 0 : (cap ? cap.start_ms : s.narration_segment.start_ms);\n  const endMs = isLast ? totalMs : (nextCap ? nextCap.start_ms : (cap ? Math.min(totalMs, cap.end_ms + 180) : s.narration_segment.end_ms));\n\n  const assets = Array.isArray(s.assets) ? [...s.assets] : [];\n  if (assets.length === 0) {\n    if ((isFirst || isLast) && heroImg) {\n      assets.push({ asset_id: 901 + idx, type: \"image\", staged_filename: heroImg });\n    } else if (detailImg) {\n      assets.push({ asset_id: 901 + idx, type: \"image\", staged_filename: detailImg });\n    }\n  }\n\n  return {\n    ...s,\n    narration_segment: { start_ms: startMs, end_ms: endMs },\n    assets,\n    transition_after: isLast ? { type: \"none\", duration_frames: 0 } : (s.transition_after || { type: \"fade\", duration_frames: 10 })\n  };\n});\n\n// Enforce valid sequential boundaries & >= 34 visible frames per scene\nfor (let i = alignedScenes.length - 1; i >= 1; i--) {\n  const cur = alignedScenes[i];\n  const prev = alignedScenes[i - 1];\n  const tIn = prev.transition_after && prev.transition_after.type !== \"none\" ? (prev.transition_after.duration_frames || 0) : 0;\n  const tOut = cur.transition_after && cur.transition_after.type !== \"none\" ? (cur.transition_after.duration_frames || 0) : 0;\n  const minMs = Math.ceil(((34 + tIn + tOut) * 1000) / 30);\n  if (cur.narration_segment.end_ms - cur.narration_segment.start_ms < minMs) {\n    if (prev.transition_after && prev.transition_after.duration_frames > 6) {\n      prev.transition_after.duration_frames = 6;\n    }\n    const newTIn = prev.transition_after && prev.transition_after.type !== \"none\" ? (prev.transition_after.duration_frames || 0) : 0;\n    const neededMs = Math.ceil(((34 + newTIn + tOut) * 1000) / 30);\n    if (cur.narration_segment.end_ms - cur.narration_segment.start_ms < neededMs) {\n      const shiftedStart = Math.max(prev.narration_segment.start_ms + 1200, cur.narration_segment.end_ms - neededMs);\n      cur.narration_segment.start_ms = shiftedStart;\n      prev.narration_segment.end_ms = shiftedStart;\n    }\n  }\n}\n\nlet prevTOut = 0;\nfor (let i = 0; i < alignedScenes.length; i++) {\n  const s = alignedScenes[i];\n  const isLast = i === alignedScenes.length - 1;\n  const baseFrames = msToFrame(s.narration_segment.end_ms) - msToFrame(s.narration_segment.start_ms);\n  if (!isLast && s.transition_after && s.transition_after.type !== \"none\") {\n    const maxAllowedTOut = Math.max(0, baseFrames - prevTOut - 34);\n    if ((s.transition_after.duration_frames || 0) > maxAllowedTOut) {\n      s.transition_after.duration_frames = maxAllowedTOut;\n      if (maxAllowedTOut === 0) s.transition_after.type = \"none\";\n    }\n    prevTOut = s.transition_after.duration_frames || 0;\n  } else {\n    prevTOut = 0;\n  }\n}\n\nconst sfxCfg = audio.staged_sfx ? {\n  whoosh: audio.staged_sfx.sfx_whoosh,\n  pop: audio.staged_sfx.sfx_pop,\n  tick: audio.staged_sfx.sfx_tick,\n  chime: audio.staged_sfx.sfx_chime,\n  volume: 0.28\n} : undefined;\n\nconst payload = {\n  episode_id: plan.episode_id,\n  job_id: plan.job_id,\n  title: plan.title,\n  renderer: \"hyperframes\",\n  mode: \"production\",\n  theme: plan.theme,\n  narration: { asset_id: 1, staged_filename: audio.narration_staged_filename, duration_ms: totalMs },\n  bgm: { asset_id: 2, staged_filename: audio.bgm_staged_filename, duration_ms: audio.bgm_duration_ms, volume: 0.14, ducked_volume: 0.04, fade_out_ms: 1500 },\n  ...(sfxCfg ? { sfx: sfxCfg } : {}),\n  scenes: alignedScenes,\n  captions: { granularity: \"phrase\", items: actualCaps }\n};\nreturn [{ json: { episode_id: plan.episode_id, idempotency_key: \"ag-yt-hf-\" + plan.episode_id + \"-\" + ($execution?.id || totalMs), payload } }];\n"
+      },
+      "id": "ag-build-payload-11",
+      "name": "Build Episode Render Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3011/api/episodes/render",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "ag-submit-12",
+      "name": "Submit Episode Render",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1552,
+        1024
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OakWHiV30EprOVrE",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst item = $input.first().json;\nconst staticData = $getWorkflowStaticData(\"node\");\nstaticData.polls = staticData.polls || {};\nstaticData.polls[item.job_id] = 0;\nreturn [{ json: { job_id: item.job_id, episode_id: item.episode_id, status: item.status, max_polls: 60 } }];\n"
+      },
+      "id": "ag-store-13",
+      "name": "Store Job ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1312,
+        1024
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ag-wait-14",
+      "name": "Wait 5s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1072,
+        1024
+      ],
+      "webhookId": "7bda132d-a658-4a31-abdd-edfc4eae6509"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:3011/api/episodes/render/{{ $json.job_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "ag-poll-15",
+      "name": "Poll Render Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -832,
+        1024
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OakWHiV30EprOVrE",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst res = $input.first().json;\nconst prev = $(\"Store Job ID\").first().json;\nconst staticData = $getWorkflowStaticData(\"node\");\nstaticData.polls = staticData.polls || {};\nconst pollCount = (staticData.polls[res.job_id] || 0) + 1;\nstaticData.polls[res.job_id] = pollCount;\nconst maxPolls = prev.max_polls || 60;\nlet route = \"pending\";\nif (res.status === \"completed\") route = \"completed\";\nelse if (res.status === \"failed\" || pollCount >= maxPolls) route = \"failed\";\nreturn [{ json: { ...res, poll_count: pollCount, max_polls: maxPolls, route } }];\n"
+      },
+      "id": "ag-eval-16",
+      "name": "Evaluate Poll Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -592,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-done",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ag-if-done-17",
+      "name": "Is Completed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -352,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-fail",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ag-if-fail-18",
+      "name": "Is Failed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -352,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:3011{{ $json.video_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "ag-download-19",
+      "name": "Download Final Short MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -96,
+        976
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OakWHiV30EprOVrE",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/home/node/.n8n-files/episode-{{ $json.episode_id }}.mp4",
+        "options": {}
+      },
+      "id": "ag-save-20",
+      "name": "Save Final Short MP4",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        144,
+        976
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "\nWITH upd_ep AS (\n  UPDATE public.episodes\n  SET status = 'rendered', error_message = NULL, updated_at = NOW()\n  WHERE id = $1\n  RETURNING id, title, publish_at, status, updated_at\n),\nupd_assets AS (\n  UPDATE public.assets\n  SET production_status = 'rendered', file_path = $2, updated_at = NOW()\n  WHERE episode_id = $1 AND scene_number > 0\n),\nins_final AS (\n  INSERT INTO public.assets (episode_id, scene_number, asset_type, asset_reason, asset_description, file_path, production_status, updated_at)\n  VALUES ($1, 0, 'final_short_mp4', 'Complete 9:16 YouTube Short', 'Rendered 1080x1920 30fps MP4 with Kokoro voiceover, SFX, BGM, pictures, and kinetic captions', $2, 'completed', NOW())\n  ON CONFLICT (episode_id, scene_number) DO UPDATE SET\n    asset_type = EXCLUDED.asset_type,\n    asset_reason = EXCLUDED.asset_reason,\n    asset_description = EXCLUDED.asset_description,\n    file_path = EXCLUDED.file_path,\n    production_status = EXCLUDED.production_status,\n    updated_at = NOW()\n)\nSELECT * FROM upd_ep;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Evaluate Poll Status').first().json.episode_id, '/home/node/.n8n-files/episode-' + $('Evaluate Poll Status').first().json.episode_id + '.mp4' ] }}"
+        }
+      },
+      "id": "ag-mark-21",
+      "name": "Mark Episode Rendered in Supabase",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        384,
+        976
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "HXf2keEGuYDQhm0F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const st = $input.first().json;\nthrow new Error(\"Episode render failed or timed out for job \" + st.job_id + \": \" + (st.error || st.status));"
+      },
+      "id": "ag-fail-22",
+      "name": "Handle Render Failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-is-plan",
+              "leftValue": "={{ Boolean($json.body?.start_date || $json.start_date || $json.body?.niche || $json.niche) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ag-is-plan-0",
+      "name": "Is Content Plan Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1328,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3-flash-preview",
+          "mode": "list",
+          "cachedResultName": "Gemini 3 Flash Preview"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a senior YouTube content strategist, audience research analyst, and channel growth consultant.\nYour responsibility is to develop a strategic, engaging, and audience-focused YouTube Shorts content calendar based on the channel information provided below.\nEvery video idea must have a clear purpose, a defined audience, and a strong reason to exist.\n\n# 1. CHANNEL INFORMATION\nChannel Name: {{ $json.body?.name || $json.name }}\nChannel Niche: {{ $json.body?.niche || $json.niche }}\nContent Language: {{ $json.body?.language || $json.language || \"English\" }}\nTarget Timezone: {{ $json.body?.timezone || $json.timezone || \"Asia/Kolkata\" }}\nPublishing Days: {{ JSON.stringify($json.body?.publish_days || $json.publish_days || [\"Monday\",\"Wednesday\",\"Friday\"]) }}\nPublishing Time: {{ $json.body?.publish_time || $json.publish_time || \"18:00:00\" }}\nContent Calendar Start Date: {{ $json.body?.start_date || $json.start_date }}\nContent Calendar End Date: {{ $json.body?.end_date || $json.end_date }}\nAdditional Channel Instructions: {{ $json.body?.additional_instructions || $json.additional_instructions || \"No additional instructions provided.\" }}\n\n# 2. SCHEDULING & QUALITY RULES\n- Generate ONE distinct video idea for every scheduled publishing date between start_date and end_date inclusive.\n- Use only the specified publishing days and publishing time.\n- Number episodes sequentially starting from 1.\n- Balance content pillars and video formats.\n- Include clear viewer_question, target_audience, audience_value, reason, production_direction, and SEO keywords.\n- Return ONLY valid JSON (no Markdown fences) with:\n{\n  \"channel_name\": \"Channel Name\",\n  \"niche\": \"Channel Niche\",\n  \"language\": \"English\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"publishing_schedule\": { \"days\": [], \"time\": \"18:00:00\", \"start_date\": \"YYYY-MM-DD\", \"end_date\": \"YYYY-MM-DD\" },\n  \"content_strategy\": { \"target_audience\": \"\", \"channel_positioning\": \"\", \"primary_objective\": \"\", \"content_pillars\": [{\"name\": \"\", \"description\": \"\"}] },\n  \"episodes\": [\n    {\n      \"episode_number\": 1,\n      \"publish_date\": \"YYYY-MM-DD\",\n      \"publish_time\": \"18:00:00\",\n      \"topic\": \"\",\n      \"title\": \"\",\n      \"viewer_question\": \"\",\n      \"content_pillar\": \"\",\n      \"target_audience\": \"\",\n      \"audience_value\": \"\",\n      \"reason\": \"\",\n      \"video_format\": \"\",\n      \"production_direction\": \"\",\n      \"seo\": { \"primary_keyword\": \"\", \"supporting_keywords\": [\"\", \"\", \"\"], \"search_intent\": \"\" }\n    }\n  ]\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "ag-cal-gemini-0",
+      "name": "Generate YouTube Content Calendar",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -912,
+        48
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YIOCrZAKcO7aY92h",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst req = $(\"Webhook Trigger\").first().json;\nconst body = req.body || req;\nconst raw = $input.first().json;\nlet text = raw.text || raw.output ||\n  (raw.content && Array.isArray(raw.content.parts) ? raw.content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n  (raw.candidates && raw.candidates[0]?.content?.parts ? raw.candidates[0].content.parts.map(p => p.text || \"\").join(\"\") : \"\") ||\n  JSON.stringify(raw);\ntext = String(text).replace(/^```json\\s*/i, \"\").replace(/^```\\s*/i, \"\").replace(/```\\s*$/i, \"\").trim();\nlet cal;\ntry { cal = JSON.parse(text); } catch {\n  const m = text.match(/\\{[\\s\\S]*\\}/);\n  if (!m) throw new Error(\"Failed to parse calendar JSON: \" + text.slice(0, 300));\n  cal = JSON.parse(m[0]);\n}\n\nconst publishDays = Array.isArray(body.publish_days) ? body.publish_days : (cal.publishing_schedule?.days || [\"Monday\", \"Wednesday\", \"Friday\"]);\nconst publishTime = String(body.publish_time || cal.publishing_schedule?.time || \"18:00:00\");\nconst tz = String(body.timezone || cal.timezone || \"Asia/Kolkata\");\nconst offset = tz === \"Asia/Kolkata\" ? \"+05:30\" : \"Z\";\n\nconst episodes = (Array.isArray(cal.episodes) ? cal.episodes : []).map((ep, idx) => {\n  const pDate = ep.publish_date || body.start_date;\n  const pTime = ep.publish_time || publishTime;\n  const publishAt = pDate + \"T\" + (pTime.length === 5 ? pTime + \":00\" : pTime) + offset;\n  return {\n    episode_number: Number(ep.episode_number || idx + 1),\n    topic: String(ep.topic || \"\").trim(),\n    title: String(ep.title || \"\").trim(),\n    content_pillar: String(ep.content_pillar || \"\").trim(),\n    viewer_question: String(ep.viewer_question || \"\").trim(),\n    target_audience: String(ep.target_audience || \"\").trim(),\n    audience_value: String(ep.audience_value || \"\").trim(),\n    reason: String(ep.reason || \"\").trim(),\n    video_format: String(ep.video_format || \"Educational Explainer\").trim(),\n    production_direction: String(ep.production_direction || \"\").trim(),\n    seo: ep.seo || {},\n    publish_at: publishAt\n  };\n});\n\nreturn [{\n  json: {\n    name: String(body.name || cal.channel_name || \"YouTube Channel\"),\n    niche: String(body.niche || cal.niche || \"Tech\"),\n    language: String(body.language || cal.language || \"English\"),\n    timezone: tz,\n    publish_days: publishDays,\n    publish_time: publishTime,\n    start_date: String(body.start_date || cal.publishing_schedule?.start_date),\n    end_date: String(body.end_date || cal.publishing_schedule?.end_date),\n    episodes\n  }\n}];\n"
+      },
+      "id": "ag-cal-parse-0",
+      "name": "Parse Content Calendar JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "\nWITH plan AS (\n  INSERT INTO public.content_plans (name, niche, language, timezone, publish_days, publish_time, start_date, end_date, status)\n  VALUES ($1, $2, $3, $4, $5::text[], $6::time, $7::date, $8::date, 'active')\n  RETURNING id AS campaign_id\n),\neps AS (\n  INSERT INTO public.episodes (\n    campaign_id, episode_number, topic, title, content_pillar, viewer_question,\n    target_audience, audience_value, reason, video_format, production_direction,\n    seo, publish_at, status, approval_status\n  )\n  SELECT\n    plan.campaign_id,\n    (e->>'episode_number')::int,\n    e->>'topic',\n    e->>'title',\n    e->>'content_pillar',\n    e->>'viewer_question',\n    e->>'target_audience',\n    e->>'audience_value',\n    e->>'reason',\n    e->>'video_format',\n    e->>'production_direction',\n    COALESCE(e->'seo', '{}'::jsonb),\n    (e->>'publish_at')::timestamptz,\n    'pending',\n    'pending'\n  FROM plan, jsonb_array_elements($9::jsonb) AS e\n  RETURNING id AS episode_id, campaign_id, episode_number, publish_at\n)\nSELECT episode_id, campaign_id, episode_number, publish_at FROM eps ORDER BY episode_number ASC LIMIT 1;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.name, $json.niche, $json.language, $json.timezone, $json.publish_days, $json.publish_time, $json.start_date, $json.end_date, JSON.stringify($json.episodes) ] }}"
+        }
+      },
+      "id": "ag-cal-insert-0",
+      "name": "Insert Content Plan & Episodes in Supabase",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -208,
+        48
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "HXf2keEGuYDQhm0F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "generate",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-image-preview",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.1-flash-image-preview"
+        },
+        "prompt": "={{ $('Normalize Short Plan & Captions').first().json.hero_image_prompt }}",
+        "options": {
+          "binaryPropertyOutput": "data"
+        }
+      },
+      "id": "ag-img-hero-10b",
+      "name": "Generate Hero Object Image",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        432,
+        592
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YIOCrZAKcO7aY92h",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "data",
+        "destinationKey": "base64",
+        "options": {
+          "keepSource": "json"
+        }
+      },
+      "id": "ag-ext-hero-10c",
+      "name": "Extract Hero Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        640,
+        592
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "generate",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.1-flash-image-preview",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3.1-flash-image-preview"
+        },
+        "prompt": "={{ $('Normalize Short Plan & Captions').first().json.detail_image_prompt }}",
+        "options": {
+          "binaryPropertyOutput": "data"
+        }
+      },
+      "id": "ag-img-detail-10d",
+      "name": "Generate Detail Visual Image",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        848,
+        592
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YIOCrZAKcO7aY92h",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "data",
+        "destinationKey": "base64",
+        "options": {
+          "keepSource": "json"
+        }
+      },
+      "id": "ag-ext-detail-10e",
+      "name": "Extract Detail Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        592
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3011/api/episodes/stage-visuals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ job_id: $('Normalize Short Plan & Captions').first().json.job_id, images: [ $('Extract Hero Base64').first().json?.base64 ? { filename: 'hero_object.png', base64: $('Extract Hero Base64').first().json.base64 } : null, $('Extract Detail Base64').first().json?.base64 ? { filename: 'detail_visual.png', base64: $('Extract Detail Base64').first().json.base64 } : null ].filter(Boolean) }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "ag-upload-imgs-10f",
+      "name": "Upload Generated Topic Visuals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1232,
+        592
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OakWHiV30EprOVrE",
+          "name": "Header Auth account 2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Episode from Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is Content Plan Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Episode from Supabase": {
+      "main": [
+        [
+          {
+            "node": "Generate YouTube Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate YouTube Script": {
+      "main": [
+        [
+          {
+            "node": "Parse Script JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Script JSON": {
+      "main": [
+        [
+          {
+            "node": "Fact-Check YouTube Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fact-Check YouTube Script": {
+      "main": [
+        [
+          {
+            "node": "Parse Fact-Check JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Fact-Check JSON": {
+      "main": [
+        [
+          {
+            "node": "Generate Scene-by-Scene Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Scene-by-Scene Plan": {
+      "main": [
+        [
+          {
+            "node": "Normalize Short Plan & Captions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Short Plan & Captions": {
+      "main": [
+        [
+          {
+            "node": "Save Short Plan & Assets to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Staged Audio (TTS + BGM)": {
+      "main": [
+        [
+          {
+            "node": "Generate Hero Object Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Episode Render Payload": {
+      "main": [
+        [
+          {
+            "node": "Submit Episode Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit Episode Render": {
+      "main": [
+        [
+          {
+            "node": "Store Job ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Job ID": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5s": {
+      "main": [
+        [
+          {
+            "node": "Poll Render Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Render Status": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Poll Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Poll Status": {
+      "main": [
+        [
+          {
+            "node": "Is Completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Completed": {
+      "main": [
+        [
+          {
+            "node": "Download Final Short MP4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Failed": {
+      "main": [
+        [
+          {
+            "node": "Handle Render Failure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 5s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Final Short MP4": {
+      "main": [
+        [
+          {
+            "node": "Save Final Short MP4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Final Short MP4": {
+      "main": [
+        [
+          {
+            "node": "Mark Episode Rendered in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Short Plan & Assets to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Prepare Staged Audio (TTS + BGM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Content Plan Request?": {
+      "main": [
+        [
+          {
+            "node": "Generate YouTube Content Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Episode from Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate YouTube Content Calendar": {
+      "main": [
+        [
+          {
+            "node": "Parse Content Calendar JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Content Calendar JSON": {
+      "main": [
+        [
+          {
+            "node": "Insert Content Plan & Episodes in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Content Plan & Episodes in Supabase": {
+      "main": [
+        [
+          {
+            "node": "Fetch Episode from Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Hero Object Image": {
+      "main": [
+        [
+          {
+            "node": "Extract Hero Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Hero Base64": {
+      "main": [
+        [
+          {
+            "node": "Generate Detail Visual Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Detail Visual Image": {
+      "main": [
+        [
+          {
+            "node": "Extract Detail Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Detail Base64": {
+      "main": [
+        [
+          {
+            "node": "Upload Generated Topic Visuals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Generated Topic Visuals": {
+      "main": [
+        [
+          {
+            "node": "Build Episode Render Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

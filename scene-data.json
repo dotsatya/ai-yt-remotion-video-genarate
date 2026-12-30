@@ -1,0 +1,28 @@
+{
+  "episode_id": 73,
+  "scene_number": 3,
+  "title": "Modular Architecture",
+  "subtitle": "Keep responsibilities separate. Keep dependencies under control.",
+  "modules": [
+    {
+      "title": "Components",
+      "path": "/src/components",
+      "description": "User Interface",
+      "color": "#60A5FA"
+    },
+    {
+      "title": "Services",
+      "path": "/src/services",
+      "description": "API & Data",
+      "color": "#A78BFA"
+    },
+    {
+      "title": "Business Logic",
+      "path": "/src/logic",
+      "description": "Core Functions",
+      "color": "#34D399"
+    }
+  ],
+  "closing_text": "Prevent Dependency Leakage",
+  "duration_seconds": 35
+}

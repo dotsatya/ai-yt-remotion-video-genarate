@@ -9,7 +9,20 @@
   },
   "private": true,
   "dependencies": {
+    "@huggingface/transformers": "4.2.0",
+    "@remotion/animation-utils": "4.0.551",
     "@remotion/cli": "4.0.551",
+    "@remotion/fonts": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "@remotion/gsap": "4.0.551",
+    "@remotion/install-whisper-cpp": "4.0.551",
+    "@remotion/tailwind": "4.0.551",
+    "@remotion/tailwind-v4": "4.0.551",
+    "@remotion/three": "4.0.551",
+    "@remotion/transitions": "4.0.551",
+    "@remotion/whisper-web": "4.0.551",
+    "@remotion/whisper-webgpu": "4.0.551",
+    "dotenv": "^18.0.10",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.551"
@@ -25,6 +38,7 @@
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion bundle",
+    "render:scene": "remotion render ModularArchitecture",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc"
   },

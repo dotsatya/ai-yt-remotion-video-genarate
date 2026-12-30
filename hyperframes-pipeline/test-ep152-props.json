@@ -1,0 +1,68 @@
+{
+  "episode_id": 952,
+  "job_id": "ep-152-short",
+  "title": "Samsung Galaxy Pro Fireworks Photography Settings",
+  "mode": "production",
+  "theme": { "background": "#05070e", "accent": "#00d4ff", "text": "#f8fafc" },
+  "narration": { "asset_id": 1, "staged_filename": "narration.mp3", "duration_ms": 22000 },
+  "bgm": { "asset_id": 2, "staged_filename": "bgm.mp3", "duration_ms": 10000, "volume": 0.14, "ducked_volume": 0.05, "fade_out_ms": 1500 },
+  "scenes": [
+    {
+      "scene_number": 1,
+      "scene_type": "title_hook",
+      "narration_segment": { "start_ms": 0, "end_ms": 2800 },
+      "props": { "heading": "STOP BLURRY FIREWORKS", "subheading": "4 Pro Settings in 20 Seconds", "badge": "SAMSUNG GALAXY" },
+      "assets": []
+    },
+    {
+      "scene_number": 2,
+      "scene_type": "concept_cards",
+      "narration_segment": { "start_ms": 2800, "end_ms": 6600 },
+      "props": { "heading": "Step 1: Open Pro Mode", "items": [{ "title": "Swipe to More", "subtitle": "Select Pro Mode", "color": "#00d4ff" }] },
+      "assets": []
+    },
+    {
+      "scene_number": 3,
+      "scene_type": "stat_callout",
+      "narration_segment": { "start_ms": 6600, "end_ms": 10050 },
+      "props": { "stat": "ISO 100", "label": "Set ISO to 100", "sublabel": "Reduces Grain & Noise" },
+      "assets": []
+    },
+    {
+      "scene_number": 4,
+      "scene_type": "comparison",
+      "narration_segment": { "start_ms": 10050, "end_ms": 14450 },
+      "props": {
+        "heading": "Shutter Speed: 1/2s",
+        "left": { "label": "Auto Mode", "points": ["Shaky & smeared"] },
+        "right": { "label": "1/2s Pro", "points": ["Smooth light trails"] }
+      },
+      "assets": []
+    },
+    {
+      "scene_number": 5,
+      "scene_type": "code_highlight",
+      "narration_segment": { "start_ms": 14450, "end_ms": 17300 },
+      "props": { "heading": "Tap to Focus & Shoot", "code": "Capture the Magic!", "caption": "Tap screen to lock AF and hit record" },
+      "assets": []
+    },
+    {
+      "scene_number": 6,
+      "scene_type": "cta_outro",
+      "narration_segment": { "start_ms": 17300, "end_ms": 22000 },
+      "props": { "heading": "SAVE FOR NYE", "handle": "Follow for More Samsung Tips" },
+      "assets": []
+    }
+  ],
+  "captions": {
+    "granularity": "phrase",
+    "items": [
+      { "text": "Stop getting blurry fireworks photos tonight.", "start_ms": 0, "end_ms": 2500 },
+      { "text": "Open your Samsung camera, swipe to More and tap Pro Mode.", "start_ms": 3100, "end_ms": 6200 },
+      { "text": "Set your ISO to 100 to reduce noise.", "start_ms": 6900, "end_ms": 9700 },
+      { "text": "Lock your shutter speed to 1/2 second to capture light trails.", "start_ms": 10350, "end_ms": 14100 },
+      { "text": "Tap the screen to focus and hit record.", "start_ms": 14800, "end_ms": 16950 },
+      { "text": "Save this video and follow for more Samsung camera tips.", "start_ms": 17550, "end_ms": 20800 }
+    ]
+  }
+}

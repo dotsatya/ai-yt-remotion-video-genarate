@@ -1,0 +1,186 @@
+{
+  "episode_id": 101,
+  "job_id": "ep-101-sample",
+  "title": "Why Modular Architecture Matters",
+  "mode": "preview",
+  "theme": {
+    "background": "#0F172A",
+    "accent": "#38BDF8",
+    "text": "#F8FAFC"
+  },
+  "narration": {
+    "asset_id": 501,
+    "staged_filename": "narration.mp3",
+    "duration_ms": 26000
+  },
+  "bgm": {
+    "asset_id": 502,
+    "staged_filename": "bgm.mp3",
+    "duration_ms": 10000,
+    "volume": 0.15,
+    "ducked_volume": 0.04,
+    "fade_out_ms": 1500
+  },
+  "scenes": [
+    {
+      "scene_number": 1,
+      "scene_type": "title_hook",
+      "narration_segment": { "start_ms": 0, "end_ms": 3200 },
+      "transition_after": { "type": "fade", "duration_frames": 10 },
+      "props": {
+        "heading": "Stop Writing Spaghetti Code",
+        "subheading": "3 rules for clean architecture",
+        "badge": "DEV TIPS"
+      },
+      "assets": []
+    },
+    {
+      "scene_number": 2,
+      "scene_type": "concept_cards",
+      "narration_segment": { "start_ms": 3200, "end_ms": 7400 },
+      "transition_after": {
+        "type": "slide",
+        "direction": "from-right",
+        "duration_frames": 10
+      },
+      "props": {
+        "heading": "Separate Your Layers",
+        "items": [
+          { "title": "Components", "subtitle": "UI rendering only", "color": "#60A5FA" },
+          { "title": "Services", "subtitle": "API & database calls", "color": "#A78BFA" },
+          { "title": "Logic", "subtitle": "Pure business rules", "color": "#34D399" }
+        ]
+      },
+      "assets": [
+        {
+          "asset_id": 601,
+          "type": "image",
+          "staged_filename": "layer-diagram.png",
+          "metadata": { "width": 900, "height": 500 }
+        }
+      ]
+    },
+    {
+      "scene_number": 3,
+      "scene_type": "media_clip",
+      "narration_segment": { "start_ms": 7400, "end_ms": 11600 },
+      "transition_after": {
+        "type": "wipe",
+        "direction": "from-bottom",
+        "duration_frames": 10
+      },
+      "props": {
+        "heading": "Watch Dependencies Flow One Way"
+      },
+      "assets": [
+        {
+          "asset_id": 602,
+          "type": "hyperframes_clip",
+          "staged_filename": "dependency-flow.mp4",
+          "metadata": {
+            "width": 1080,
+            "height": 1920,
+            "duration_ms": 4200,
+            "loop": false
+          }
+        }
+      ]
+    },
+    {
+      "scene_number": 4,
+      "scene_type": "code_highlight",
+      "narration_segment": { "start_ms": 11600, "end_ms": 15800 },
+      "transition_after": { "type": "fade", "duration_frames": 10 },
+      "props": {
+        "heading": "Keep UI Dumb",
+        "code": "const user = await userService.getById(id);\nreturn <ProfileCard user={user} />;",
+        "caption": "No raw SQL or fetch inside components"
+      },
+      "assets": []
+    },
+    {
+      "scene_number": 5,
+      "scene_type": "comparison",
+      "narration_segment": { "start_ms": 15800, "end_ms": 19600 },
+      "transition_after": {
+        "type": "slide",
+        "direction": "from-left",
+        "duration_frames": 10
+      },
+      "props": {
+        "heading": "Coupled vs Modular",
+        "left": { "label": "Coupled", "points": ["Hard to test", "Fragile edits"] },
+        "right": { "label": "Modular", "points": ["Isolated tests", "Fast refactors"] }
+      },
+      "assets": []
+    },
+    {
+      "scene_number": 6,
+      "scene_type": "stat_callout",
+      "narration_segment": { "start_ms": 19600, "end_ms": 23000 },
+      "transition_after": { "type": "fade", "duration_frames": 10 },
+      "props": {
+        "stat": "3x",
+        "label": "Faster feature shipping",
+        "sublabel": "When modules stay decoupled"
+      },
+      "assets": []
+    },
+    {
+      "scene_number": 7,
+      "scene_type": "cta_outro",
+      "narration_segment": { "start_ms": 23000, "end_ms": 26000 },
+      "props": {
+        "heading": "Follow for Daily Dev Tips",
+        "handle": "@CodeWarriorTech"
+      },
+      "assets": []
+    }
+  ],
+  "captions": {
+    "granularity": "phrase",
+    "items": [
+      {
+        "text": "Stop writing spaghetti code.",
+        "start_ms": 0,
+        "end_ms": 2800,
+        "words": [
+          { "text": "Stop", "start_ms": 0, "end_ms": 600 },
+          { "text": "writing", "start_ms": 600, "end_ms": 1300 },
+          { "text": "spaghetti", "start_ms": 1300, "end_ms": 2100 },
+          { "text": "code.", "start_ms": 2100, "end_ms": 2800 }
+        ]
+      },
+      {
+        "text": "Separate UI, services, and core logic.",
+        "start_ms": 3200,
+        "end_ms": 6900
+      },
+      {
+        "text": "Keep dependencies flowing one way.",
+        "start_ms": 7400,
+        "end_ms": 11100
+      },
+      {
+        "text": "Never put raw database calls in components.",
+        "start_ms": 11600,
+        "end_ms": 15300
+      },
+      {
+        "text": "Coupled code breaks; modular code scales.",
+        "start_ms": 15800,
+        "end_ms": 19100
+      },
+      {
+        "text": "Ship features three times faster.",
+        "start_ms": 19600,
+        "end_ms": 22500
+      },
+      {
+        "text": "Follow for daily dev tips.",
+        "start_ms": 23000,
+        "end_ms": 25600
+      }
+    ]
+  }
+}
