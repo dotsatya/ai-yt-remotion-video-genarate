@@ -102,7 +102,11 @@ AI-YouTube-Remotion/
    - `GET /api/episodes/render/:job_id` & `GET /api/episodes/render/:job_id/video` — Polls job status and serves the final MP4.
 
 2. **HyperFrames Pipeline (`hyperframes-pipeline/`)**
-   - `build-episode.mjs` converts normalized episode props + audio timings into multi-scene HTML compositions (`compositions/scene-*.html`, `captions.html`, `hyperframes.json`, `index.html`).
+   - `build-episode.mjs` converts normalized episode props + audio timings into multi-scene HTML compositions (`compositions/scene-*.html`, `captions.html`, `hyperframes.json`, `index.html`) using the **Editorial Paper-Collage & Halftone** visual system:
+     - **Typography:** Google Fonts (`Anton`, `Montserrat`, `Playfair Display Italic`, `Inter`).
+     - **Backgrounds:** Alternating warm newsprint paper (`#EFECE6`) with halftone/diagonal texture and crimson brick (`#C4161C`) with floating dust specks.
+     - **Data-Driven Motion Graphics:** Purpose-built GSAP animations for `title_hook`, `concept_cards`/`items`, `comparison`/`comparison_split` (VS cards + animated bars + verdict banner), `stat_callout` (SVG progress ring + performance bar), and `cta_outro` *(set `theme.style = "dark_tech"` to use the legacy dark mode)*.
+     - **Captions:** Centered `#111111` dark-pill subtitles with `#FF2A2A` active-word highlighting.
    - `render-episode.mjs` invokes `hyperframes render` at 30 FPS to produce the final MP4.
 
 3. **Remotion Studio & Sandboxed Renderer (`src/` & `generated-renderer/`)**
@@ -151,3 +155,13 @@ npm run render:scene
 ```bash
 npm run lint
 ```
+
+---
+
+## Cloud Deployment & 24/7 Automation
+
+- **Why not Vercel for rendering?** Video rendering requires headless Chromium, FFmpeg, Kokoro ONNX, and Whisper (`whisper-words.py`), which exceed serverless size/timeout limits and require persistent disk access.
+- **Recommended Hybrid Architecture:**
+  - **Vercel:** Host the `AI-YouTube-Content-Planner` web dashboard.
+  - **Cloud VPS (Docker + PM2):** Run `generated-renderer-api.cjs` (port `3011`) and `n8n` 24/7.
+- **Auto-Posting to YouTube:** Add an n8n **YouTube (`Upload Video`)** node (using YouTube Data API v3 OAuth2) right after `Save Final Short MP4` to publish directly or schedule via `publish_at`.
